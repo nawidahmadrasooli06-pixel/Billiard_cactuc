@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>CACTUC Billiard</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#081a17;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) for (const f of ['ready','expand','disableVerticalSwipes','requestFullscreen']) { try { tg[f](); } catch (e) {} }
+
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const R = 13, W = 1000, H = 500, DT = 1/240;
+const VW = 1180, VH = 600, OX = 130, OY = 50;   // world size and felt origin
+const POCKETS = [[0,0],[500,-6],[1000,0],[0,500],[500,506],[1000,500]];
+const COLORS = ['#f4f1e6','#f2b611','#1d52c4','#d8232a','#5d2a91','#ee6b12','#12813f','#7d1f1f','#111'];
+const BTN = {x:1080, y:2, w:90, h:40};
+let balls, angle = 0, power = 0, mode = null, last = null, moved = 0, acc = 0, prev = 0;
+let sc, ox, oy, rotated, dpr, audio;
+
+function reset() {
+  balls = [{n:0, x:250, y:250, vx:0, vy:0}];
+  const order = [1,9,2,10,8,3,11,7,14,4,5,13,15,6,12];
+  let i = 0;
+  for (let col = 0; col < 5; col++)
+    for (let row = 0; row <= col; row++)
+      balls.push({n:order[i++], x:720 + col*R*1.74, y:250 + (row - col/2)*R*2.02, vx:0, vy:0});
+  angle = 0; power = 0; mode = null;
+}
+
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = innerWidth, h = innerHeight;
+  cv.width = w*dpr; cv.height = h*dpr;
+  cv.style.width = w+'px'; cv.style.height = h+'px';
+  rotated = h > w;                       // portrait phone: draw sideways
+  const lw = rotated ? h : w, lh = rotated ? w : h;
+  sc = Math.min(lw/VW, lh/VH) * 0.96;
+  ox = (lw - VW*sc)/2; oy = (lh - VH*sc)/2;
+}
+
+function toWorld(e) {
+  const x = rotated ? e.clientY : e.clientX;
+  const y = rotated ? innerWidth - e.clientX : e.clientY;
+  return {x:(x-ox)/sc, y:(y-oy)/sc};
+}
+
+const moving = () => balls.some(b => !b.out && (b.vx || b.vy));
+
+function click(v) {
+  if (!audio || v < 40) return;
+  const o = audio.createOscillator(), a = audio.createGain(), t = audio.currentTime;
+  o.type = 'triangle'; o.frequency.value = 1500;
+  a.gain.setValueAtTime(Math.min(v/4000, .25), t);
+  a.gain.exponentialRampToValueAtTime(.001, t+.05);
+  o.connect(a).connect(audio.destination); o.start(t); o.stop(t+.06);
+}
+
+function step() {
+  const live = balls.filter(b => !b.out);
+  for (const b of live) {
+    b.x += b.vx*DT; b.y += b.vy*DT;
+    const v = Math.hypot(b.vx, b.vy);
+    if (v) {
+      const k = Math.max(0, v - (140 + v*.45)*DT) / v;
+      b.vx *= k; b.vy *= k;
+      if (v*k < 5) b.vx = b.vy = 0;
+    }
+    const p = POCKETS.find((q,i) => Math.hypot(b.x-q[0], b.y-q[1]) < (i%3===1 ? 27 : 38));
+    if (p) {
+      const mid = p[0] === 500;
+      if (Math.hypot(b.x-p[0], b.y-p[1]) < (mid ? 21 : 29) || b.x < 0 || b.x > W || b.y < 0 || b.y > H) {
+        b.out = true; b.vx = b.vy = 0; click(900);
+      }
+      continue;
+    }
+    if (b.x < R && b.vx < 0 || b.x > W-R && b.vx > 0) { b.vx *= -.8; b.vy *= .96; }
+    if (b.y < R && b.vy < 0 || b.y > H-R && b.vy > 0) { b.vy *= -.8; b.vx *= .96; }
+    b.x = Math.max(R, Math.min(W-R, b.x)); b.y = Math.max(R, Math.min(H-R, b.y));
+  }
+  for (let i = 0; i < live.length; i++) for (let j = i+1; j < live.length; j++) {
+    const a = live[i], b = live[j];
+    if (a.out || b.out) continue;
+    const dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy);
+    if (d >= 2*R || !d) continue;
+    const nx = dx/d, ny = dy/d, o = (2*R-d)/2;
+    a.x -= nx*o; a.y -= ny*o; b.x += nx*o; b.y += ny*o;
+    const rel = (a.vx-b.vx)*nx + (a.vy-b.vy)*ny;
+    if (rel > 0) {
+      const im = rel*.98;
+      a.vx -= im*nx; a.vy -= im*ny; b.vx += im*nx; b.vy += im*ny;
+      click(rel);
+    }
+  }
+  const cue = balls[0];
+  if (cue.out && !moving()) {
+    let x = 250;
+    while (balls.some(b => b !== cue && !b.out && Math.hypot(b.x-x, b.y-250) < 2*R)) x += 2*R;
+    Object.assign(cue, {x, y:250, out:false});
+  }
+}
+
+function circle(x, y, r, fill) { g.beginPath(); g.arc(x,y,r,0,7); g.fillStyle = fill; g.fill(); }
+function box(x, y, w, h, r, fill) { g.beginPath(); g.roundRect(x,y,w,h,r); g.fillStyle = fill; g.fill(); }
+function line(x1, y1, x2, y2, color, width) {
+  g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.strokeStyle = color; g.lineWidth = width; g.stroke();
+}
+
+function drawBall(x, y, n, r) {
+  circle(x+3, y+4, r, 'rgba(0,0,0,.35)');
+  g.save(); g.beginPath(); g.arc(x,y,r,0,7); g.clip();
+  const color = COLORS[n > 8 ? n-8 : n];
+  g.fillStyle = n > 8 ? '#f4f1e6' : color; g.fillRect(x-r, y-r, 2*r, 2*r);
+  if (n > 8) { g.fillStyle = color; g.fillRect(x-r, y-r*.58, 2*r, r*1.16); }
+  if (n) {
+    circle(x, y, r*.48, '#fff');
+    g.fillStyle = '#111'; g.font = `bold ${r*.65}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(n, x, y+.5);
+  }
+  const s = g.createRadialGradient(x-r*.4, y-r*.45, 1, x, y, r);
+  s.addColorStop(0,'rgba(255,255,255,.75)'); s.addColorStop(.35,'rgba(255,255,255,0)'); s.addColorStop(1,'rgba(0,0,0,.45)');
+  g.fillStyle = s; g.fillRect(x-r, y-r, 2*r, 2*r);
+  g.restore();
+}
+
+function aimLine(c) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  let t = Math.min(dx > 0 ? (W-R-c.x)/dx : dx < 0 ? (R-c.x)/dx : 1e9,
+                   dy > 0 ? (H-R-c.y)/dy : dy < 0 ? (R-c.y)/dy : 1e9), hit = null;
+  for (const b of balls) {
+    if (b === c || b.out) continue;
+    const px = b.x-c.x, py = b.y-c.y, along = px*dx+py*dy, side = px*dy-py*dx;
+    if (along <= 0 || Math.abs(side) >= 2*R) continue;
+    const d = along - Math.sqrt(4*R*R - side*side);
+    if (d < t) { t = d; hit = b; }
+  }
+  const gx = c.x+dx*t, gy = c.y+dy*t;
+  line(c.x, c.y, gx, gy, 'rgba(255,255,255,.85)', 2);
+  g.beginPath(); g.arc(gx,gy,R,0,7); g.stroke();
+  if (hit) line(hit.x, hit.y, hit.x+(hit.x-gx)*2.4, hit.y+(hit.y-gy)*2.4, '#ffd978', 2.5);
+}
+
+function draw() {
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = '#081a17'; g.fillRect(0,0,cv.width,cv.height);
+  if (rotated) g.setTransform(0,dpr,-dpr,0,innerWidth*dpr,0); else g.setTransform(dpr,0,0,dpr,0,0);
+  g.translate(ox,oy); g.scale(sc,sc);
+
+  // power bar with cue stick
+  box(20, 80, 52, 440, 26, '#10302a');
+  box(26, 86, 40, 428*power, 20, `hsl(${50-50*power},90%,52%)`);
+  line(46, 100+power*200, 46, 300+power*200, '#d9b777', 8);
+  line(46, 100+power*200, 46, 108+power*200, '#3d8bd9', 8);
+
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  box(BTN.x, BTN.y, BTN.w, BTN.h, 20, '#c99a3d');
+  g.fillStyle = '#1b1205'; g.font = 'bold 20px sans-serif';
+  g.fillText('از نو', BTN.x+45, BTN.y+21);
+
+  g.save(); g.translate(OX,OY);
+  box(-48,-48,W+96,H+96,44,'#c99a3d');
+  box(-44,-44,W+88,H+88,40,'#3a1f12');
+  box(-18,-18,W+36,H+36,20,'#0d6b4c');          // cushions
+  const felt = g.createRadialGradient(500,250,60,500,250,620);
+  felt.addColorStop(0,'#19a374'); felt.addColorStop(1,'#0c7250');
+  g.fillStyle = felt; g.fillRect(0,0,W,H);
+  g.fillStyle = 'rgba(255,255,255,.09)'; g.font = 'bold 62px sans-serif';
+  g.fillText('🌵 CACTUC', 500, 250);
+  line(250,0,250,500,'rgba(255,255,255,.14)',2);
+  for (const x of [125,250,375,625,750,875]) for (const y of [-31,531]) circle(x,y,4,'#f1dca0');
+  for (const y of [125,250,375]) for (const x of [-31,1031]) circle(x,y,4,'#f1dca0');
+  for (const [x,y] of POCKETS) {
+    const cy = y + (x === 500 ? (y < 0 ? -6 : 6) : 0);
+    circle(x,cy,29,'#c99a3d'); circle(x,cy,25,'#030605');
+  }
+  for (const b of balls) if (!b.out) drawBall(b.x, b.y, b.n, R);
+
+  const c = balls[0];
+  if (!c.out && !moving()) {
+    aimLine(c);
+    g.save(); g.translate(c.x,c.y); g.rotate(angle);
+    const back = R + 8 + power*90;
+    g.lineCap = 'round';
+    line(-back,0,-back-230,0,'#d9b777',7);
+    line(-back-230,0,-back-340,0,'#5a2413',9);
+    line(-back,0,-back-7,0,'#3d8bd9',7);
+    g.restore();
+  }
+  g.restore();
+
+  balls.filter(b => b.out && b.n).forEach((b,i) => drawBall(OX + 20 + i*30, 578, b.n, 12));
+}
+
+addEventListener('pointerdown', e => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!audio && AC) audio = new AC();
+  if (audio && audio.state === 'suspended') audio.resume();
+  const p = toWorld(e);
+  if (p.x > BTN.x && p.y < BTN.y+BTN.h+10) return reset();
+  if (moving()) return;
+  mode = p.x < 90 ? 'power' : 'aim';
+  last = p; moved = 0;
+});
+
+addEventListener('pointermove', e => {
+  if (!mode) return;
+  const p = toWorld(e), c = balls[0];
+  if (mode === 'power') power = Math.max(0, Math.min(1, (p.y - last.y)/300));
+  else {
+    // turn the cue by how far the finger circles the ball: fine aim from far away
+    const a0 = Math.atan2(last.y-OY-c.y, last.x-OX-c.x), a1 = Math.atan2(p.y-OY-c.y, p.x-OX-c.x);
+    angle += Math.atan2(Math.sin(a1-a0), Math.cos(a1-a0));
+    moved += Math.hypot(p.x-last.x, p.y-last.y);
+    last = p;
+  }
+});
+
+addEventListener('pointerup', () => {
+  const c = balls[0];
+  if (mode === 'aim' && moved < 8) angle = Math.atan2(last.y-OY-c.y, last.x-OX-c.x);
+  if (mode === 'power' && power > .04) {
+    const v = 150 + power*2100;
+    c.vx = Math.cos(angle)*v; c.vy = Math.sin(angle)*v;
+    click(1200);
+  }
+  mode = null; power = 0;
+});
+addEventListener('pointercancel', () => { mode = null; power = 0; });
+addEventListener('resize', resize);
+
+function frame(t) {
+  acc += Math.min((t - prev)/1000, .05); prev = t;
+  while (acc >= DT) { step(); acc -= DT; }
+  draw();
+  requestAnimationFrame(frame);
+}
+reset(); resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
