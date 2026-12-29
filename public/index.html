@@ -55,12 +55,12 @@ function drawTable(){
   
   for(let i=0;i<14000;i++){c.fillStyle=i%2?'#ffffff09':'#00000008';c.fillRect(Math.random()*W,Math.random()*H,1.1,2)}
   const cush=(pts,x1,y1,x2,y2)=>{c.shadowColor='#0008';c.shadowBlur=10;poly(c,pts,lin(c,x1,y1,x2,y2,f(-12),f(4),f(26)));c.shadowColor='transparent'};
-  for(const [a,b] of [[36,466],[534,964]]){
-    const l=a<500?18:10,r=a<500?10:18;cush([[a,0],[b,0],[b+r,-22],[a-l,-22]],0,-22,0,0);cush([[a,H],[b,H],[b+r,H+22],[a-l,H+22]],0,H+22,0,H)}
-  cush([[0,36],[0,464],[-22,482],[-22,18]],-22,0,0,0);cush([[W,36],[W,464],[W+22,482],[W+22,18]],W+22,0,W,0);
   for(let [x,y] of POCKETS){if(x===500)y+=y<0?-9:9;
     disc(c,x,y,31,rad(c,x,y,22,33,'#200502','#4d0d06','#4d0d0600'));disc(c,x,y,26,rad(c,x,y-6,4,34,'#000','#080101','#4a0c08'))}
-  for(const [x,y,dx,dy,nx,ny,L] of JAWS){c.beginPath();c.moveTo(x,y);c.lineTo(x-dx*L+nx*22,y-dy*L+ny*22);c.strokeStyle=f(30);c.lineWidth=2;c.stroke()}
+  for(const fy of [0,1])for(const fx of [0,1]){const X=x=>fx?W-x:x,Y=y=>fy?H-y:y;
+    cush([[20,-22],[30,-5],[38,0],[466,0],[472,-5],[478,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
+  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,20],[-5,30],[0,38],[0,462],[-5,470],[-22,480]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
+  for(const l of LIPS){c.beginPath();l.forEach((p,n)=>n?c.lineTo(...p):c.moveTo(...p));c.strokeStyle=f(28);c.lineWidth=1.8;c.lineJoin='round';c.stroke()}
   for(const x of [125,250,375,625,750,875])for(const y of [-37,H+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
   for(const y of [125,250,375])for(const x of [-37,W+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
   c.fillStyle='#ffffff2b';c.font='bold 92px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('CACTUC',500,252);
@@ -87,8 +87,10 @@ function render(b){
 function roll(v,kx,ky,t){const C=Math.cos(t),S=Math.sin(t),d=(kx*v[0]+ky*v[1])*(1-C);
   return[v[0]*C+ky*v[2]*S+kx*d,v[1]*C-kx*v[2]*S+ky*d,v[2]*C+(kx*v[1]-ky*v[0])*S]}
 // x, y, direction along the cushion, direction out of the table
-// cushion nose tip x,y, direction along the cushion, direction out of the table, slant length
-const JAWS=[[36,0,1,0,0,-1,18],[0,36,0,1,-1,0,18],[964,0,-1,0,0,-1,18],[1000,36,0,1,1,0,18],[36,500,1,0,0,1,18],[0,464,0,-1,-1,0,18],[964,500,-1,0,0,1,18],[1000,464,0,-1,1,0,18],[466,0,-1,0,0,-1,10],[534,0,1,0,0,-1,10],[466,500,-1,0,0,1,10],[534,500,1,0,0,1,10]];
+// lip polylines [nose, knee, back] mirrored to all pocket mouths
+const LIPS=(()=>{const top=[[[38,0],[30,-5],[20,-22]],[[466,0],[472,-5],[478,-22]]],side=[[0,38],[-5,30],[-22,20]],o=[];
+  for(const l of top)for(const fx of [0,1])for(const fy of [0,1])o.push(l.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));
+  for(const fx of [0,1])for(const fy of [0,1])o.push(side.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));return o})();
 function twist(b){const k=Math.min(1,14*DT);
   b.wx=(b.wx||0)+(-b.vy/R-(b.wx||0))*k;b.wy=(b.wy||0)+(b.vx/R-(b.wy||0))*k;b.oz=(b.oz||0)*(1-1.2*DT);
   const n=Math.hypot(b.wx,b.wy,b.oz);if(!n)return;
@@ -114,7 +116,7 @@ function step(){
     b.x+=b.vx*DT;b.y+=b.vy*DT;
     twist(b);
     const f=Math.max(0,v-(48+v*.22)*DT)/v;b.vx*=f;b.vy*=f;if(v*f<5)b.vx=b.vy=0;
-    for(const [x,y,dx,dy,nx,ny,L] of JAWS){const ex=-dx*L+nx*22,ey=-dy*L+ny*22,t=Math.max(0,Math.min(1,((b.x-x)*ex+(b.y-y)*ey)/(ex*ex+ey*ey))),
+    for(const l of LIPS)for(let k=0;k<2;k++){const [x,y]=l[k],ex=l[k+1][0]-x,ey=l[k+1][1]-y,t=Math.max(0,Math.min(1,((b.x-x)*ex+(b.y-y)*ey)/(ex*ex+ey*ey))),
       px=b.x-x-ex*t,py=b.y-y-ey*t,d=Math.hypot(px,py);if(d>=R||!d)continue;
       const ux=px/d,uy=py/d,vn=b.vx*ux+b.vy*uy;b.x+=ux*(R-d);b.y+=uy*(R-d);if(vn<0){b.vx-=1.75*vn*ux;b.vy-=1.75*vn*uy;sound(-vn/2)}}
     const i=POCKETS.findIndex((q,i)=>Math.hypot(b.x-q[0],b.y-q[1])<(i%3===1?19:27));
@@ -122,7 +124,7 @@ function step(){
     if(gone){const n=i>=0?i:POCKETS.reduce((m,q,k)=>Math.hypot(b.x-q[0],b.y-q[1])<Math.hypot(b.x-POCKETS[m][0],b.y-POCKETS[m][1])?k:m,0),q=POCKETS[n];
       b.f={x:b.x,y:b.y,vx:b.vx*.3,vy:b.vy*.3,cx:q[0],cy:q[1]+(n%3===1?(q[1]<0?-9:9):0),last:performance.now()};b.out=true;b.vx=b.vy=0;sound(900);b.at=performance.now();b.d=0;if(b.n)tray.push(b);if(shot)shot.pot.push(b.n);
       continue}
-    const side=b===cue&&shot?shot.sx*v*.35:0,flat=b.x>=36&&b.x<=964&&Math.abs(b.x-500)>=34,tall=b.y>=36&&b.y<=464;
+    const side=b===cue&&shot?shot.sx*v*.35:0,flat=b.x>=38&&b.x<=962&&Math.abs(b.x-500)>=34,tall=b.y>=38&&b.y<=462;
     if(tall&&(b.x<R&&b.vx<0||b.x>W-R&&b.vx>0)){b.vy=b.vy*.96+side*Math.sign(b.vx);b.vx*=-.89;sound(v/3)}
     if(flat&&(b.y<R&&b.vy<0||b.y>H-R&&b.vy>0)){b.vx=b.vx*.96-side*Math.sign(b.vy);b.vy*=-.89;sound(v/3)}
     if(tall)b.x=Math.max(R,Math.min(W-R,b.x));if(flat)b.y=Math.max(R,Math.min(H-R,b.y));
