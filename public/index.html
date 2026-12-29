@@ -58,8 +58,8 @@ function drawTable(){
   for(let [x,y] of POCKETS){if(x===500)y+=y<0?-9:9;
     disc(c,x,y,31,rad(c,x,y,22,33,'#200502','#4d0d06','#4d0d0600'));disc(c,x,y,26,rad(c,x,y-6,4,34,'#000','#080101','#4a0c08'))}
   for(const fy of [0,1])for(const fx of [0,1]){const X=x=>fx?W-x:x,Y=y=>fy?H-y:y;
-    cush([[20,-22],[30,-5],[38,0],[466,0],[472,-5],[478,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
-  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,20],[-5,30],[0,38],[0,462],[-5,470],[-22,480]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
+    cush([[16,-22],[38,0],[466,0],[477,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
+  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,16],[0,38],[0,462],[-22,484]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
   for(const l of LIPS){c.beginPath();l.forEach((p,n)=>n?c.lineTo(...p):c.moveTo(...p));c.strokeStyle=f(28);c.lineWidth=1.8;c.lineJoin='round';c.stroke()}
   for(const x of [125,250,375,625,750,875])for(const y of [-37,H+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
   for(const y of [125,250,375])for(const x of [-37,W+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
@@ -88,7 +88,7 @@ function roll(v,kx,ky,t){const C=Math.cos(t),S=Math.sin(t),d=(kx*v[0]+ky*v[1])*(
   return[v[0]*C+ky*v[2]*S+kx*d,v[1]*C-kx*v[2]*S+ky*d,v[2]*C+(kx*v[1]-ky*v[0])*S]}
 // x, y, direction along the cushion, direction out of the table
 // lip polylines [nose, knee, back] mirrored to all pocket mouths
-const LIPS=(()=>{const top=[[[38,0],[30,-5],[20,-22]],[[466,0],[472,-5],[478,-22]]],side=[[0,38],[-5,30],[-22,20]],o=[];
+const LIPS=(()=>{const top=[[[38,0],[16,-22]],[[466,0],[477,-22]]],side=[[0,38],[-22,16]],o=[];
   for(const l of top)for(const fx of [0,1])for(const fy of [0,1])o.push(l.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));
   for(const fx of [0,1])for(const fy of [0,1])o.push(side.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));return o})();
 function twist(b){const k=Math.min(1,14*DT);
@@ -116,7 +116,7 @@ function step(){
     b.x+=b.vx*DT;b.y+=b.vy*DT;
     twist(b);
     const f=Math.max(0,v-(48+v*.22)*DT)/v;b.vx*=f;b.vy*=f;if(v*f<5)b.vx=b.vy=0;
-    for(const l of LIPS)for(let k=0;k<2;k++){const [x,y]=l[k],ex=l[k+1][0]-x,ey=l[k+1][1]-y,t=Math.max(0,Math.min(1,((b.x-x)*ex+(b.y-y)*ey)/(ex*ex+ey*ey))),
+    for(const l of LIPS)for(let k=0;k<1;k++){const [x,y]=l[k],ex=l[k+1][0]-x,ey=l[k+1][1]-y,t=Math.max(0,Math.min(1,((b.x-x)*ex+(b.y-y)*ey)/(ex*ex+ey*ey))),
       px=b.x-x-ex*t,py=b.y-y-ey*t,d=Math.hypot(px,py);if(d>=R||!d)continue;
       const ux=px/d,uy=py/d,vn=b.vx*ux+b.vy*uy;b.x+=ux*(R-d);b.y+=uy*(R-d);if(vn<0){b.vx-=1.75*vn*ux;b.vy-=1.75*vn*uy;sound(-vn/2)}}
     const i=POCKETS.findIndex((q,i)=>Math.hypot(b.x-q[0],b.y-q[1])<(i%3===1?19:27));
