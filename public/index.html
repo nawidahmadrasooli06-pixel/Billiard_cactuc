@@ -58,8 +58,8 @@ function drawTable(){
   for(let [x,y] of POCKETS){if(x===500)y+=y<0?-9:9;
     disc(c,x,y,31,rad(c,x,y,22,33,'#200502','#4d0d06','#4d0d0600'));disc(c,x,y,26,rad(c,x,y-6,4,34,'#000','#080101','#4a0c08'))}
   for(const fy of [0,1])for(const fx of [0,1]){const X=x=>fx?W-x:x,Y=y=>fy?H-y:y;
-    cush([[16,-22],[38,0],[466,0],[477,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
-  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,16],[0,38],[0,462],[-22,484]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
+    cush([[21,-22],[43,0],[463,0],[470,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
+  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,21],[0,43],[0,457],[-22,479]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
   for(const l of LIPS){c.beginPath();l.forEach((p,n)=>n?c.lineTo(...p):c.moveTo(...p));c.strokeStyle=f(28);c.lineWidth=1.8;c.lineJoin='round';c.stroke()}
   for(const x of [125,250,375,625,750,875])for(const y of [-37,H+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
   for(const y of [125,250,375])for(const x of [-37,W+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
@@ -88,7 +88,7 @@ function roll(v,kx,ky,t){const C=Math.cos(t),S=Math.sin(t),d=(kx*v[0]+ky*v[1])*(
   return[v[0]*C+ky*v[2]*S+kx*d,v[1]*C-kx*v[2]*S+ky*d,v[2]*C+(kx*v[1]-ky*v[0])*S]}
 // x, y, direction along the cushion, direction out of the table
 // lip polylines [nose, knee, back] mirrored to all pocket mouths
-const LIPS=(()=>{const top=[[[38,0],[16,-22]],[[466,0],[477,-22]]],side=[[0,38],[-22,16]],o=[];
+const LIPS=(()=>{const top=[[[43,0],[21,-22]],[[463,0],[470,-22]]],side=[[0,43],[-22,21]],o=[];
   for(const l of top)for(const fx of [0,1])for(const fy of [0,1])o.push(l.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));
   for(const fx of [0,1])for(const fy of [0,1])o.push(side.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));return o})();
 function twist(b){const k=Math.min(1,14*DT);
@@ -124,7 +124,7 @@ function step(){
     if(gone){const n=i>=0?i:POCKETS.reduce((m,q,k)=>Math.hypot(b.x-q[0],b.y-q[1])<Math.hypot(b.x-POCKETS[m][0],b.y-POCKETS[m][1])?k:m,0),q=POCKETS[n];
       b.f={x:b.x,y:b.y,vx:b.vx*.3,vy:b.vy*.3,cx:q[0],cy:q[1]+(n%3===1?(q[1]<0?-9:9):0),last:performance.now()};b.out=true;b.vx=b.vy=0;sound(900);b.at=performance.now();b.d=0;if(b.n)tray.push(b);if(shot)shot.pot.push(b.n);
       continue}
-    const side=b===cue&&shot?shot.sx*v*.35:0,flat=b.x>=38&&b.x<=962&&Math.abs(b.x-500)>=34,tall=b.y>=38&&b.y<=462;
+    const side=b===cue&&shot?shot.sx*v*.35:0,flat=b.x>=43&&b.x<=957&&Math.abs(b.x-500)>=37,tall=b.y>=43&&b.y<=457;
     if(tall&&(b.x<R&&b.vx<0||b.x>W-R&&b.vx>0)){b.vy=b.vy*.96+side*Math.sign(b.vx);b.vx*=-.89;sound(v/3)}
     if(flat&&(b.y<R&&b.vy<0||b.y>H-R&&b.vy>0)){b.vx=b.vx*.96-side*Math.sign(b.vy);b.vy*=-.89;sound(v/3)}
     if(tall)b.x=Math.max(R,Math.min(W-R,b.x));if(flat)b.y=Math.max(R,Math.min(H-R,b.y));
