@@ -1,0 +1,73 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CACTUC Billiard</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#f6c25b;--glass:#ffffff12;--line:#ffffff2b}
+*{box-sizing:border-box;margin:0;font-family:Vazirmatn,sans-serif}
+body{min-height:100vh;background:radial-gradient(120% 60% at 50% 0,#0d5b4a,#08172b 60%,#040610);color:#fff;padding:calc(20px + env(safe-area-inset-top)) 18px 40px;text-align:center}
+main{max-width:440px;margin:auto;display:grid;gap:12px}
+button,input,.card{border:1px solid var(--line);border-radius:20px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;box-shadow:inset 0 1px #ffffff30,0 8px 24px #0006}
+button{padding:14px;font-size:16px;font-weight:700}button:active{transform:scale(.97)}
+.big{padding:20px;font-size:20px;border-color:#f6c25b88}
+.gold{background:linear-gradient(#ffd98a,#d99a2b);color:#241600}
+input{width:100%;padding:13px;font-size:16px}
+.ball{width:108px;height:108px;margin:8px auto;border-radius:50%;background:radial-gradient(circle at 34% 28%,#777,#111 45%,#000);display:grid;place-items:center;box-shadow:0 0 45px #f6c25b77}
+.ball b{background:#f4f1e6;color:#111;width:50px;height:50px;border-radius:50%;font-size:30px;line-height:50px}
+h1{font-size:28px;font-weight:900;color:var(--gold)}
+.card{padding:14px;display:flex;align-items:center;gap:10px;text-align:right}.card>div{flex:1;min-width:0}
+.av{width:44px;height:44px;flex:none;border-radius:50%;background:#ffffff22 center/cover;display:grid;place-items:center;font-weight:900}
+small{opacity:.7;display:block}.card button{padding:8px 12px;font-size:13px}
+#sheet{position:fixed;inset:0;background:#000a;display:none;align-items:end}
+#sheet>div{width:100%;background:#0c1d30f2;border-radius:28px 28px 0 0;padding:20px 18px 34px;display:grid;gap:10px}
+</style></head><body><main id="m"></main><div id="sheet"><div id="s"></div></div><script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+let D,view='home',find='';const $=id=>document.getElementById(id);
+function el(tag,text,cls,click){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
+const btn=(t,f,c)=>el('button',t,c,f);
+function toast(t){tg?.showAlert?tg.showAlert(t):alert(t)}
+async function call(action,target){
+  try{const r=await(await fetch('/api',{method:'POST',body:JSON.stringify({initData:tg?.initData,action,target})})).json();
+    if(r.error){if(D)toast(r.error);else $('m').replaceChildren(el('p',r.error,'card'));return}
+    if(r.ok)return toast('دعوت فرستاده شد ✅');D=r;if(document.activeElement.tagName!=='INPUT')draw()}
+  catch(e){const t='اتصال قطع است. انترنت را بررسی کن و دوباره بزن.';D?toast(t):$('m').replaceChildren(el('p',t,'card'),btn('دوباره',()=>call()))}
+}
+function share(){if(!D.botName)return toast('ربات هنوز آماده نیست. کمی بعد دوباره بزن.');
+  const link=`https://t.me/${D.botName}?start=i_${D.me.id}`;
+  tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('بیا بیلیارد_سنوکر CACTUC بازی کنیم 🎱')}`)}
+function sheet(...items){$('s').replaceChildren(...items,btn('بستن',()=>$('sheet').style.display='none'));$('sheet').style.display='flex'}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('کاپی شد ✅')}catch(e){toast(t)}}
+function ownerCard(){sheet(el('b','مالک: @cactuc580'),
+  btn('👤 رفتن به پروفایل مالک',()=>tg.openTelegramLink('https://t.me/cactuc580')),
+  btn('📋 کاپی آیدی مالک',()=>copy('@cactuc580')),
+  btn('📤 اشتراک‌گذاری ربات',share),
+  ...(D.ownerId?[btn('🆔 آیدی عددی: '+D.ownerId,()=>copy(D.ownerId))]:[]))}
+function card(p,action){const c=el('div','','card'),a=el('div',p.photo?'':(p.name||'?')[0],'av'),i=el('div');
+  if(p.photo)a.style.backgroundImage=`url("${encodeURI(p.photo)}")`;
+  i.append(el('b',p.name),el('small',!p.reg?'⚪ هنوز ثبت‌نام نکرده':(p.online?'🟢 آنلاین':'🔴 آفلاین')+(p.username?' · @'+p.username:'')));
+  c.append(a,i);if(action)c.append(action);return c}
+function details(p){sheet(card(p),...(p.reg?[el('p',`بازی ${p.games} · برد ${p.wins} · باخت ${p.losses}`)]:[]),
+  btn('🎱 فرستادن دعوت',()=>call('invite',p.id),'gold'),
+  ...(D.owner&&p.reg?[btn('حذف از لیست',()=>tg.showConfirm('این بازیکن حذف شود؟',y=>{if(y){$('sheet').style.display='none';call('remove',p.id)}}))]:[]))}
+function list(box){const f=find.trim().replace('@','').toLowerCase();
+  const rows=D.players.filter(p=>!f||p.name.toLowerCase().includes(f)||(p.reg&&(p.id===f||p.username.toLowerCase().includes(f))))
+    .sort((a,b)=>(b.reg+(b.online||0))-(a.reg+(a.online||0)));
+  box.replaceChildren(...rows.map(p=>card(p,btn('دیدن',()=>details(p)))));
+  if(!rows.length)box.append(el('p','کسی پیدا نشد. آیدی را بررسی کن، یا با «دعوت رفیق جدید» لینک بفرست.','card'))}
+function draw(){const m=$('m'),me=D.me;
+  const top=btn('👑 @cactuc580',ownerCard),ball=el('div','','ball');ball.append(el('b','8'));
+  m.replaceChildren(top,ball,el('h1','بیلیارد_سنوکر'),el('small','CACTUC VIP'));
+  if(D.from)m.append(el('p',`دعوت ${D.from} محفوظ است. بازی دونفره در قدم بعدی باز می‌شود.`,'card'));
+  if(!me.reg){m.append(card({...me,reg:1,online:true}),btn('ثبت‌نام و ورود',()=>call('register'),'big gold'));return}
+  if(view==='home')m.append(btn('🤖 بازی با ربات',()=>location.href='/index.html'+location.hash,'big gold'),
+    btn('👥 بازی با رفیقا',()=>{view='friends';draw()},'big'),btn('👤 پروفایل من',()=>{view='me';draw()},'big'));
+  else{m.append(btn('بازگشت',()=>{view='home';find='';draw()}));
+    if(view==='friends'){const box=el('div'),input=el('input');box.style.cssText='display:grid;gap:10px';
+      input.placeholder='جستجو: نام، آیدی یا یوزرنیم';input.value=find;input.oninput=()=>{find=input.value;list(box)};
+      m.append(btn('📤 دعوت رفیق جدید',share,'gold'),input,box);list(box)}
+    else m.append(card({...me,reg:1,online:true}),btn('🆔 '+me.id,()=>copy(me.id)),
+      el('p',`بازی ${me.games} · برد ${me.wins} · باخت ${me.losses} · دعوت ${me.invites}`,'card'),
+      btn('لغو ثبت‌نام',()=>tg.showConfirm('ثبت‌نام لغو شود؟',y=>y&&call('unregister'))))}
+}
+call();setInterval(()=>call(),25000);
+</script></body></html>
