@@ -10,13 +10,13 @@ const COL=[[244,241,230],[242,182,17],[29,82,196],[216,35,42],[93,42,145],[238,1
 const NAME=['تو','ربات'];
 const FELT=[[197,62,40],[158,68,35],[222,58,38],[0,58,36],[272,42,37],[180,66,29],[332,50,37],[30,52,34],[212,14,30],[95,45,32]];
 const CUES=[['#1d0904','#8b3a1e','#e8c46a'],['#050505','#444444','#dddddd'],['#06214d','#2f7de0','#9fe8ff'],['#4d0610','#e0263a','#ffd36a'],['#5a3d00','#ffce3a','#fff3b0'],['#04361f','#18c47a','#d7ff5a']];
-let plan=null,cfg={felt:0,cue:0},tray=[],panel=false;try{Object.assign(cfg,JSON.parse(localStorage.getItem('bil')))}catch(e){}
+let timeLeft=30,plan=null,cfg={felt:0,cue:0},tray=[],panel=false;try{Object.assign(cfg,JSON.parse(localStorage.getItem('bil')))}catch(e){}
 const icons=[...Array(16)].map((_,n)=>ball(n,0,0));
 let balls,angle,power,spin,mode,last,moved,turn,groups,shot,inHand,over,breaking,msg,msgT,botAt,acc=0,prev=0,sc,ox,oy,rot,dpr,audio,table;
 
 function ball(n,x,y){const c=document.createElement('canvas');c.width=c.height=64;return{n,x,y,vx:0,vy:0,p:[0,0,1],a:[0,1,0],c,dirty:true}}
 function reset(){
-  tray=[];panel=false;plan=null;balls=[ball(0,250,250)];
+  tray=[];panel=false;plan=null;timeLeft=30;balls=[ball(0,250,250)];
   const o=[1,9,2,10,8,3,11,7,14,4,5,13,15,6,12];let i=0;
   for(let c=0;c<5;c++)for(let r=0;r<=c;r++)balls.push(ball(o[i++],720+c*R*1.75,250+(r-c/2)*R*2.03));
   angle=power=0;spin={x:0,y:0};mode=shot=null;turn=0;groups=[0,0];inHand=false;over=false;breaking=true;botAt=0;msg='';msgT=-1e4;
@@ -58,8 +58,8 @@ function drawTable(){
   for(let [x,y] of POCKETS){if(x===500)y+=y<0?-9:9;
     disc(c,x,y,31,rad(c,x,y,22,33,'#200502','#4d0d06','#4d0d0600'));disc(c,x,y,26,rad(c,x,y-6,4,34,'#000','#080101','#4a0c08'))}
   for(const fy of [0,1])for(const fx of [0,1]){const X=x=>fx?W-x:x,Y=y=>fy?H-y:y;
-    cush([[21,-22],[43,0],[463,0],[470,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
-  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,21],[0,43],[0,457],[-22,479]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
+    cush([[24,-22],[43,0],[463,0],[468,-22]].map(([x,y])=>[X(x),Y(y)]),0,Y(-22),0,Y(0))}
+  for(const fx of [0,1]){const X=x=>fx?W-x:x;cush([[-22,24],[0,43],[0,457],[-22,476]].map(([x,y])=>[X(x),y]),X(-22),0,X(0),0)}
   for(const l of LIPS){c.beginPath();l.forEach((p,n)=>n?c.lineTo(...p):c.moveTo(...p));c.strokeStyle=f(28);c.lineWidth=1.8;c.lineJoin='round';c.stroke()}
   for(const x of [125,250,375,625,750,875])for(const y of [-37,H+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
   for(const y of [125,250,375])for(const x of [-37,W+37])disc(c,x,y,4,rad(c,x-1,y-1,0,4,'#fff','#b9b6d0'));
@@ -88,7 +88,7 @@ function roll(v,kx,ky,t){const C=Math.cos(t),S=Math.sin(t),d=(kx*v[0]+ky*v[1])*(
   return[v[0]*C+ky*v[2]*S+kx*d,v[1]*C-kx*v[2]*S+ky*d,v[2]*C+(kx*v[1]-ky*v[0])*S]}
 // x, y, direction along the cushion, direction out of the table
 // lip polylines [nose, knee, back] mirrored to all pocket mouths
-const LIPS=(()=>{const top=[[[43,0],[21,-22]],[[463,0],[470,-22]]],side=[[0,43],[-22,21]],o=[];
+const LIPS=(()=>{const top=[[[43,0],[24,-22]],[[463,0],[468,-22]]],side=[[0,43],[-22,24]],o=[];
   for(const l of top)for(const fx of [0,1])for(const fy of [0,1])o.push(l.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));
   for(const fx of [0,1])for(const fy of [0,1])o.push(side.map(([x,y])=>[fx?1000-x:x,fy?500-y:y]));return o})();
 function twist(b){const k=Math.min(1,14*DT);
@@ -144,7 +144,7 @@ function shoot(p){const c=balls[0],v=180+p*2450;c.vx=Math.cos(angle)*v;c.vy=Math
   spin={x:0,y:0};inHand=false;sound(1500)}
 function spot(n,x){const b=balls.find(q=>q.n===n);while(balls.some(q=>q!==b&&!q.out&&Math.hypot(q.x-x,q.y-250)<2*R))x+=2*R;tray=tray.filter(q=>q!==b);Object.assign(b,{x,y:250,vx:0,vy:0,out:false,dirty:true})}
 function judge(){
-  const s=shot;shot=null;const cueOut=s.pot.includes(0),foul=cueOut||!s.legal.includes(s.first);const why=cueOut?'توپ سفید را انداخت':!s.first?'به هیچ توپی نزد':'توپ اشتباه را زد';const who=NAME[turn],you=turn?'':'ی';
+  const s=shot;shot=null;timeLeft=30;const cueOut=s.pot.includes(0),foul=cueOut||!s.legal.includes(s.first);const why=cueOut?'توپ سفید را انداخت':!s.first?'به هیچ توپی نزد':'توپ اشتباه را زد';const who=NAME[turn],you=turn?'':'ی';
   if(s.pot.includes(8)){
     if(breaking)spot(8,750);else{over=true;const win=!foul&&s.eight?turn:1-turn;say(win?'ربات برد! برای بازی دوباره بزن':'تو بردی 🏆 برای بازی دوباره بزن');return}
   }
@@ -159,7 +159,7 @@ function clear(x1,y1,x2,y2,skip){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy;
   return!balls.some(b=>{if(b.out||skip.includes(b))return false;const t=Math.max(0,Math.min(1,((b.x-x1)*dx+(b.y-y1)*dy)/l));return Math.hypot(b.x-x1-dx*t,b.y-y1-dy*t)<2*R-1})}
 function bot(){
   const c=balls[0],targets=balls.filter(b=>!b.out&&b.n&&legal(b.n));let best=null;
-  if(inHand){inHand=false;search:for(const b of targets)for(const [px,py] of POCKETS){const d=Math.hypot(px-b.x,py-b.y),ux=(px-b.x)/d,uy=(py-b.y)/d,x=b.x-ux*150,y=b.y-uy*150;
+  const had=inHand,fx=c.x,fy=c.y;if(inHand){inHand=false;search:for(const b of targets)for(const [px,py] of POCKETS){const d=Math.hypot(px-b.x,py-b.y),ux=(px-b.x)/d,uy=(py-b.y)/d,x=b.x-ux*150,y=b.y-uy*150;
     if(x>R&&x<W-R&&y>R&&y<H-R&&clear(x,y,b.x-ux*2*R,b.y-uy*2*R,[c,b])&&clear(b.x,b.y,px,py,[c,b])&&!balls.some(q=>q!==c&&!q.out&&Math.hypot(q.x-x,q.y-y)<2*R)){c.x=x;c.y=y;break search}}}
   for(const b of targets)for(const [px,py] of POCKETS){
     const d=Math.hypot(px-b.x,py-b.y),ux=(px-b.x)/d,uy=(py-b.y)/d,gx=b.x-ux*2*R,gy=b.y-uy*2*R,d2=Math.hypot(gx-c.x,gy-c.y),cut=((gx-c.x)*ux+(gy-c.y)*uy)/d2;
@@ -168,8 +168,13 @@ function bot(){
   }
   if(breaking)best={gx:720,gy:250,p:.95};
   if(!best)best={gx:targets[0].x,gy:targets[0].y,p:.45};
-  const to=Math.atan2(best.gy-c.y,best.gx-c.x)+(Math.random()-.5)*.025;plan={a0:angle,turnBy:Math.atan2(Math.sin(to-angle),Math.cos(to-angle)),p:best.p,t:performance.now()};
+  const to=Math.atan2(best.gy-c.y,best.gx-c.x)+(Math.random()-.5)*.025;plan={a0:angle,turnBy:Math.atan2(Math.sin(to-angle),Math.cos(to-angle)),p:best.p,t:performance.now()};if(had){plan.move={fx,fy,tx:c.x,ty:c.y};c.x=fx;c.y=fy}
 }
+const HAND=new Path2D('M28 27C22 24 18 19 12 17C7 15 3 16-1 14Q-6 11-2 8C2 6 6 9 10 9C6 7 1 6-4 5Q-10 3-7-1C-3-3 2-1 6 0C2-3-3-4-7-6Q-11-10-6-12C-1-15 4-17 10-15C18-13 21-6 26 0C30 6 35 11 41 16Z'),CUFF=new Path2D('M41 16L47 21Q45 29 34 33L28 27Q34.5 21.5 41 16Z'),FOLDS=new Path2D('M6 0Q11 2 13 6M10 9Q13 10 15 13M10-9Q15-8 17-4');
+function glove(x,y){g.save();g.translate(x+3,y+1);g.scale(1.12,1.12);g.lineJoin=g.lineCap='round';
+  for(const [p,f] of [[CUFF,lin(g,28,16,45,32,'#dde1ec','#aab1c4')],[HAND,lin(g,-6,-14,26,24,'#ffffff','#eef0f6','#c6ccdc')]]){
+    g.shadowColor='#0007';g.shadowBlur=7;g.shadowOffsetY=4;g.fillStyle=f;g.fill(p);g.shadowColor='transparent';g.strokeStyle='#4a5166';g.lineWidth=1.3;g.stroke(p)}
+  g.strokeStyle='#8d94a8';g.lineWidth=1.1;g.stroke(FOLDS);g.restore()}
 function text(t,x,y,s,f){g.fillStyle=f;g.font=`bold ${s}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y)}
 function aim(c,now){
   const dx=Math.cos(angle),dy=Math.sin(angle);let t=Math.min(dx>0?(W-R-c.x)/dx:dx<0?(R-c.x)/dx:1e9,dy>0?(H-R-c.y)/dy:dy<0?(R-c.y)/dy:1e9),hit=null;
@@ -205,6 +210,7 @@ function draw(now){
   g.drawImage(table,OX-60,OY-60,W+120,H+120);
   [0,1].forEach(i=>{const x=i?880:400,k=groups[i];
     box(g,x-180,2,360,30,10,turn===i?'#1f9e5f':'#0b1020');text(NAME[i],x,18,21,'#fff');
+    if(turn===i&&!over){const q=Math.max(0,timeLeft/30),w=344*q;box(g,x-172,31,344,4,2,'#ffffff22');box(g,x-w/2,31,w,4,2,timeLeft>10?'#3ee08f':timeLeft>5?'#ffc933':'#ff4d42')}
     const own=k?(left(k)?[1,2,3,4,5,6,7].map(n=>k===1?n:n+8).filter(n=>balls.some(b=>b.n===n&&!b.out)):[8]):[];
     for(let j=0;j<7;j++){const X=x-102+j*34;disc(g,X,49,14,'#0b1020');if(own[j])drawBall(icons[own[j]],X,49,13)}});
   box(g,18,130,52,430,14,'#4a4d66');box(g,24,136,40,418,10,'#1a1206');box(g,24,136,40,418*power,10,`hsl(${50-50*power},90%,52%)`);stick(44,160+power*180,-Math.PI/2,0);
@@ -217,11 +223,14 @@ function draw(now){
   const c=balls[0];
   for(const b of balls){if(b.out&&b.f&&now-b.at<900)fall(b,now);
     else if(!b.out&&b.n&&mode==='aim'&&groups[0]&&legal(b.n)){g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.arc(b.x,b.y,R+5,0,TAU);g.stroke()}}
-  if(!c.out&&!moving()&&!over){aim(c,now);g.globalAlpha=1;stick(c.x,c.y,angle,R+6+power*90)}
+  if(!c.out&&!moving()&&!over&&mode!=='place'&&!(plan&&plan.move&&now-plan.t<1900)){aim(c,now);g.globalAlpha=1;stick(c.x,c.y,angle,R+6+power*90)}
   const age=now-msgT;
   if(msg&&(age<5000||over)){const k=Math.max(0,Math.min(1,age/700,over?1:(5000-age)/900)),e=k*k*(3-2*k);
-    g.globalAlpha=e;box(g,540,H+12+(1-e)*26,450,46,23,'#0b1020ee');text(msg,765,H+36+(1-e)*26,21,'#ffe7a3');g.globalAlpha=1}
-  if(inHand&&!turn&&!over&&!shot&&!c.out){g.setLineDash([6,5]);g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.arc(c.x,c.y,R+13,0,TAU);g.stroke();g.setLineDash([]);text('✋',c.x+17,c.y+22,36,'#fff')}
+    g.globalAlpha=e;box(g,540,H+17+(1-e)*22,416,38,19,'#0b1020e6');text(msg,748,H+36+(1-e)*22,18,'#ffe7a3');g.globalAlpha=1}
+  const carry=plan&&plan.move&&now-plan.t<1900;
+  if(!c.out&&!over&&!shot&&(carry||inHand&&!turn)){
+    if(carry||mode==='place'){disc(g,c.x,c.y,58,'#ffffff30');g.strokeStyle='#ffffff55';g.lineWidth=1.5;g.beginPath();g.arc(c.x,c.y,58,0,TAU);g.stroke()}
+    glove(c.x,c.y)}
   g.restore();
   if(panel){box(g,300,90,690,500,30,'#0b1020f5');text('تنظیمات',645,130,30,'#ffe7a3');text('رنگ میز',645,180,22,'#fff');
     FELT.forEach(([h,s,l],i)=>{const x=425+(i%5)*110,y=235+Math.floor(i/5)*80;disc(g,x,y,cfg.felt===i?36:30,cfg.felt===i?'#fff':'#3a4466');disc(g,x,y,28,`hsl(${h},${s}%,${l+8}%)`)});
@@ -267,8 +276,13 @@ addEventListener('resize',resize);
 if(tg){for(const f of ['ready','expand','disableVerticalSwipes','requestFullscreen'])try{tg[f]()}catch(e){}
   try{tg.onEvent('safeAreaChanged',resize);tg.onEvent('contentSafeAreaChanged',resize);tg.onEvent('fullscreenChanged',resize)}catch(e){}}
 function frame(t){
+  if(!turn&&!shot&&!over&&!panel&&!moving()){const was=timeLeft;timeLeft-=Math.min((t-prev)/1000,.1);
+    if(was>10&&timeLeft<=10)try{tg.HapticFeedback.notificationOccurred('warning')}catch(e){}
+    if(timeLeft<=0){turn=1;inHand=true;mode=null;power=0;spin={x:0,y:0};botAt=0;timeLeft=30;say('وقت تو تمام شد — توپ سفید دست ربات')}}
   acc+=Math.min((t-prev)/1000,.05)*.9;prev=t;while(acc>=DT){step();acc-=DT}
-  if(turn&&!over&&!shot&&!panel){if(plan){const e=t-plan.t,k=Math.max(0,Math.min(1,e/1200)),m=k*k*(3-2*k);
+  if(turn&&!over&&!shot&&!panel){if(plan){let e=t-plan.t;const mv=plan.move;
+      if(mv){const q=Math.max(0,Math.min(1,(e-300)/1300)),n=q*q*(3-2*q);if(e<1900){balls[0].x=mv.fx+(mv.tx-mv.fx)*n;balls[0].y=mv.fy+(mv.ty-mv.fy)*n}else{balls[0].x=mv.tx;balls[0].y=mv.ty}e-=1900}
+      const k=Math.max(0,Math.min(1,e/1200)),m=k*k*(3-2*k);
       angle=plan.a0+plan.turnBy*m+Math.sin(k*9)*.05*(1-k);
       power=plan.p*Math.max(0,Math.min(1,(e-1500)/800));
       if(e>2550){const p=plan.p;plan=null;power=0;shoot(p)}}
