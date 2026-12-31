@@ -51,7 +51,7 @@ function toast(t){tg?.showAlert?tg.showAlert(t):alert(t)}
 async function call(action,target){
   try{const r=await(await fetch('/api',{method:'POST',body:JSON.stringify({initData:tg?.initData,action,target})})).json();
     if(r.error){if(D)toast(r.error);else $('m').replaceChildren(el('p',r.error,'card'));return}
-    if(r.ok)return toast('دعوت فرستاده شد ✅');D=r;if(document.activeElement.tagName!=='INPUT')draw()}
+    if(r.room)return play(r.room);D=r;if(document.activeElement.tagName!=='INPUT')draw()}
   catch(e){const t='اتصال قطع است. انترنت را بررسی کن و دوباره بزن.';D?toast(t):$('m').replaceChildren(el('p',t,'card'),btn('دوباره',()=>call()))}}
 function share(){if(!D.botName)return toast('ربات هنوز آماده نیست. کمی بعد دوباره بزن.');
   const link=`https://t.me/${D.botName}?start=i_${D.me.id}`;
@@ -81,26 +81,27 @@ function list(box){const f=find.trim().replace('@','').toLowerCase(),top=box.scr
 function guide(){sheet(el('b','راهنمای بازی'),...['برای نشانه گرفتن، روی میز انگشتت را بکش.','برای ضربه، ستون قدرت را پایین بکش و رها کن.','توپ سفیدِ کوچکِ کنار میز چرخش (اسپین) می‌دهد.','هر نوبت ۳۰ ثانیه وقت داری.','توپ ۸ را فقط بعد از تمام کردن توپ‌های خودت بینداز.'].map(t=>el('p',t,'card')))}
 function themes(){const box=el('div','','grid');TH.forEach(([h,k],i)=>{const b=btn('تم '+(i+1),()=>{paint(i);store.set('fixed',i)});b.style.background=`linear-gradient(135deg,hsl(${h} 75% 30%),hsl(${k} 85% 50%))`;box.append(b)});
   sheet(el('b','رنگ لابی'),box,btn('هر بار رنگ تازه',()=>{store.set('fixed',null);close()}))}
-function play(){const n=$('intro');n.replaceChildren(el('div','','ball'),el('h1','CACTUC VIP'),el('p',`خوش آمدی ${D.me.name} 🎱`));n.firstChild.append(el('b','8'));n.style.display='grid';
-  let gone;const go=()=>{if(!gone){gone=1;location.href='/index.html'+location.hash}};n.onclick=go;setTimeout(go,2600)}
+function play(room){const n=$('intro');n.replaceChildren(el('div','','ball'),el('h1','CACTUC VIP'),el('p',`خوش آمدی ${D.me.name} 🎱`));n.firstChild.append(el('b','8'));n.style.display='grid';
+  let gone;const go=()=>{if(!gone){gone=1;location.href='/index.html'+(room?'?room='+room:'')+location.hash}};n.onclick=go;close();setTimeout(go,2600)}
 function draw(){const m=$('m'),me=D.me,self={...me,reg:1,online:true},ball=el('div','','ball');ball.append(el('b','8'));
   const old=m.querySelector('.list')?.scrollTop||0,go=v=>{view=v;find='';draw()};
   m.replaceChildren(btn('👑 @cactuc580',ownerCard));
   if(view==='home')m.append(ball,el('h1','بیلیارد_سنوکر'),el('small','CACTUC VIP'));
-  if(D.from)m.append(el('p',`دعوت ${D.from} محفوظ است. بازی دونفره در مرحله‌ی بعد باز می‌شود.`,'card'));
+  if(D.from)m.append(me.reg?btn(`🎱 ورود به میز ${D.from}`,()=>play(D.room),'main gold'):el('p',`دعوت ${D.from} محفوظ است. ثبت‌نام کن.`,'card'));
   if(!me.reg){m.append(card(self),btn('ثبت‌نام و ورود',()=>call('register'),'main gold'));return}
   if(view==='home'){const grid=el('div','','grid');
     for(const [icon,name,f] of [['🏆','برترین‌ها',()=>go('top')],['⭐','دوستان',()=>go('favs')],['👤','پروفایل',()=>go('me')],['🎨','رنگ‌ها',themes],['📖','راهنما',guide],['📤','دعوت',share]]){const b=btn(name,f);b.prepend(el('b',icon));grid.append(b)}
-    m.append(btn('🤖 بازی با ربات',play,'main gold'),btn('👥 بازی با رفیقا',()=>go('friends'),'main'),grid);return}
+    m.append(btn('🤖 بازی با ربات',()=>play(),'main gold'),btn('👥 بازی با رفیقا',()=>go('friends'),'main'),grid);return}
   m.append(btn('بازگشت',()=>go('home')));
   if(view==='friends'||view==='favs'){const box=el('div','','list'),input=el('input');
     input.placeholder='جستجو: نام، آیدی یا یوزرنیم';input.value=find;input.oninput=()=>{find=input.value;list(box)};
-    m.append(input,box,btn('📤 دعوت رفیق جدید',share,'gold'));list(box);box.scrollTop=old}
+    m.append(btn('🎱 ساختن میز دونفره',()=>call('create'),'main gold'),input,box,btn('📤 دعوت رفیق جدید',share,'gold'));list(box);box.scrollTop=old}
   else if(view==='top'){const box=el('div','','list');
     [self,...D.players.filter(p=>p.reg)].sort((a,b)=>b.wins-a.wins||a.losses-b.losses).slice(0,20).forEach((p,i)=>box.append(card(p,el('small',p.wins+' برد'),i+1+'. ')));
     m.append(el('small','برد و باخت از شروع بازی دونفره حساب می‌شود.'),box)}
   else m.append(card(self),btn('🆔 '+me.id,()=>copy(me.id)),
     el('p',`بازی ${me.games} · برد ${me.wins} · باخت ${me.losses} · دعوت ${me.invites}`,'card'),
     btn('لغو ثبت‌نام',()=>tg.showConfirm('ثبت‌نام لغو شود؟',y=>y&&call('unregister'))))}
-call();setInterval(()=>call(),25000);
+const asked=new URLSearchParams(location.search).get('room');
+call().then(()=>{if(asked&&D?.me.reg)play(asked)});setInterval(()=>call(),25000);
 </script></body></html>
