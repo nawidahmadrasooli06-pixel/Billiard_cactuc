@@ -42,7 +42,7 @@ function handle(b,id,name,rec){
       }
     }
   }
-  return{code:r.code,seat,names:r.names,ready:!!r.p[1],n:r.n,last:r.last,aim:r.aim,left:Math.max(0,(r.deadline-Date.now())/1000),state:r.sim?r.sim.state():null};
+  return{code:r.code,seat,names:r.names,ids:r.p,ready:!!r.p[1],n:r.n,last:r.last,aim:r.aim,left:Math.max(0,(r.deadline-Date.now())/1000),state:r.sim?r.sim.state():null};
 }
 setInterval(()=>{for(const [c,r] of rooms)if(Date.now()-r.t>36e5)rooms.delete(c)},6e5).unref();
 module.exports={create,handle,has:c=>rooms.has(c),host:c=>rooms.get(c)?.names[0]||''};
