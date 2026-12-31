@@ -31,6 +31,17 @@ h1{font-size:24px;font-weight:900;color:hsl(var(--k) 95% 68%);text-shadow:0 0 18
 #intro{position:fixed;inset:0;z-index:3;display:none;place-content:center;gap:14px;background:radial-gradient(hsl(var(--h) 70% 18%),#02030a 70%)}
 #intro>*{animation:in .8s both}#intro h1{font-size:36px;animation-delay:.5s}#intro p{animation-delay:1.1s}@keyframes in{from{opacity:0;transform:scale(.6)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
+button:after{animation:shine 8s ease-in-out infinite!important}
+button{min-height:44px;text-shadow:0 1px 3px #0009;box-shadow:inset 0 1px #fff6,inset 0 -3px 8px #0007,0 5px 0 hsl(var(--h) 60% 8%),0 8px 18px #0008}
+button:active{transform:translateY(4px) scale(.98);box-shadow:inset 0 2px 8px #0009}
+body:before,body:after{content:"";position:fixed;width:80vw;height:80vw;border-radius:50%;filter:blur(60px);opacity:.35;pointer-events:none;background:hsl(var(--k) 90% 50%);top:8%;left:-30%;animation:drift 14s ease-in-out infinite alternate}
+body:after{background:hsl(var(--h) 90% 55%);top:55%;left:50%;animation-delay:-7s}@keyframes drift{to{transform:translate(35vw,18vh) scale(1.3)}}
+.owner{font-size:13px;opacity:.85;padding:2px}bdi{font-family:system-ui,sans-serif}
+.ball{animation:none;width:100px;height:100px;touch-action:none;cursor:grab;box-shadow:inset -10px -14px 26px #000,0 0 44px hsl(var(--k) 90% 60%/.65),0 14px 18px #0008}
+.ball b{will-change:transform}
+#s{animation:up .35s cubic-bezier(.2,.9,.3,1.2);border-top:2px solid hsl(var(--k) 90% 65%);box-shadow:0 -10px 40px hsl(var(--k) 90% 50%/.35)}
+#s:before{content:"";width:44px;height:5px;border-radius:5px;background:#fff5;margin:-6px auto 4px}@keyframes up{from{transform:translateY(100%)}}
+.vs{display:flex;justify-content:center}.vs .av{width:80px;height:80px;font-size:30px;border:3px solid hsl(var(--k) 90% 65%);box-shadow:0 0 30px hsl(var(--k) 90% 55%)}
 </style></head><body><canvas id="fx"></canvas><main id="m"></main><div id="sheet"><div id="s"></div></div><div id="intro"></div><script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 let D,view='home',find='';const $=id=>document.getElementById(id);
@@ -43,7 +54,7 @@ let dir=0;function paint(i){const [h,k,d]=TH[i]||TH[0],s=document.documentElemen
 const cv=$('fx'),g=cv.getContext('2d'),P=[...Array(45)].map(()=>({x:Math.random(),y:Math.random(),r:Math.random()*2+.6,v:Math.random()+.4}));
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function fx(t){if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight}g.clearRect(0,0,cv.width,cv.height);
-  for(const p of P){if(!calm)p.y=(p.y+dir*p.v*.0009+1)%1;g.globalAlpha=dir?.55:.2+.6*Math.abs(Math.sin(t/900*p.v));g.fillStyle=`hsl(${TH[theme][1]} 90% 75%)`;g.beginPath();g.arc((p.x+Math.sin(t/2000*p.v)*.02)*cv.width,p.y*cv.height,p.r,0,7);g.fill()}
+  for(const p of P){if(!calm)p.y=(p.y+dir*p.v*.0009+1)%1;g.globalAlpha=dir?.55:.2+.6*Math.abs(Math.sin(t/900*p.v));g.fillStyle=`hsl(${TH[theme][1]} 90% 75%)`;const x=(p.x+Math.sin(t/2000*p.v)*.02)*cv.width,y=p.y*cv.height,m=theme%4;if(m===0){g.font=p.r*6+'px sans-serif';g.fillText('✦',x,y)}else{g.beginPath();if(m===1){g.arc(x,y,p.r*3,0,7);g.strokeStyle=g.fillStyle;g.stroke()}else if(m===2){g.moveTo(x,y-p.r*3);g.lineTo(x+p.r*2,y);g.lineTo(x,y+p.r*3);g.lineTo(x-p.r*2,y);g.fill()}else{g.arc(x,y,p.r,0,7);g.fill()}}}
   if(!calm)requestAnimationFrame(fx)}requestAnimationFrame(fx);
 function el(tag,text,cls,click){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
 const btn=(t,f,c)=>el('button',t,c,f);
@@ -59,15 +70,23 @@ function share(){if(!D.botName)return toast('ربات هنوز آماده نیس
 const close=()=>$('sheet').style.display='none';
 function sheet(...items){$('s').replaceChildren(...items,btn('بستن',close));$('sheet').style.display='flex'}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('کاپی شد ✅')}catch(e){toast(t)}}
-function ownerCard(){sheet(el('b','مالک: @cactuc580'),
-  btn('👤 رفتن به پروفایل مالک',()=>tg.openTelegramLink('https://t.me/cactuc580')),
-  btn('📋 کاپی آیدی مالک',()=>copy('@cactuc580')),btn('📤 اشتراک‌گذاری ربات',share),
-  ...(D.ownerId?[btn('🆔 آیدی عددی: '+D.ownerId,()=>copy(D.ownerId))]:[]))}
+function ownerCard(){sheet(el('b','👑 مالک CACTUC'),btn('👤 رفتن به پروفایل مالک',()=>tg.openTelegramLink('https://t.me/cactuc580')),btn('📤 اشتراک‌گذاری ربات',share))}
+// the 8 ball: drag to spin it, it keeps rolling and then settles
+const ball=el('div','','ball'),eight=el('b','8');ball.append(eight);
+let bx=0,by=0,vx=0,vy=0,hold=null;
+ball.onpointerdown=e=>{hold=[e.clientX,e.clientY];ball.setPointerCapture(e.pointerId);tg?.HapticFeedback?.impactOccurred('light')};
+ball.onpointermove=e=>{if(!hold)return;vx=(e.clientX-hold[0])*.9;vy=(e.clientY-hold[1])*.9;bx+=vx;by+=vy;hold=[e.clientX,e.clientY]};
+ball.onpointerup=ball.onpointercancel=()=>hold=null;
+(function live(t=0){if(!hold){bx+=vx;by+=vy;vx=vx*.95-Math.sin(bx/60)*.5;vy=vy*.95-Math.sin(by/60)*.5}
+  const x=Math.sin(bx/60)*34+Math.sin(t/900)*5,y=Math.sin(by/60)*34+Math.cos(t/1100)*4;
+  eight.style.transform=`translate(${x}px,${y}px) scale(${1-Math.hypot(x,y)/110}) rotate(${bx/2}deg)`;
+  ball.style.transform=`translate(${Math.max(-18,Math.min(18,vx))}px,${Math.sin(t/800)*4}px)`;requestAnimationFrame(live)})();
+addEventListener('click',e=>{if(e.target.closest('button'))tg?.HapticFeedback?.impactOccurred('light')});
 const favs=()=>store.get('favs',[]);
 function card(p,action,rank){const c=el('div','','card'),a=el('div',p.photo?'':(p.name||'?')[0],'av'),i=el('div','','info'),s=el('small');
   if(p.photo)a.style.backgroundImage=`url("${encodeURI(p.photo)}")`;
-  s.append(el('span','','dot '+(!p.reg?'no':p.online?'on':'')),document.createTextNode(!p.reg?'ثبت‌نام نکرده':p.username?'@'+p.username:'ID: '+p.id));
-  i.append(el('b',(rank||'')+p.name),s);c.append(a,i);if(action)c.append(action);return c}
+  s.append(el('span','','dot '+(!p.reg?'no':p.online?'on':'')),Object.assign(el('bdi',!p.reg?'ثبت‌نام نکرده':p.username?'@'+p.username:'ID: '+p.id),{dir:p.reg?'ltr':'rtl'}));
+  const nm=el('b'),bd=el('bdi',p.name);bd.dir='auto';nm.append(rank||'',bd);i.append(nm,s);c.append(a,i);if(action)c.append(action);return c}
 function details(p){const f=favs().includes(p.id);
   sheet(card(p),...(p.reg?[el('small',`ID: ${p.id} · بازی ${p.games} · برد ${p.wins} · باخت ${p.losses}`)]:[]),
   btn('🎱 فرستادن دعوت',()=>call('invite',p.id),'gold'),
@@ -81,25 +100,28 @@ function list(box){const f=find.trim().replace('@','').toLowerCase(),top=box.scr
 function guide(){sheet(el('b','راهنمای بازی'),...['برای نشانه گرفتن، روی میز انگشتت را بکش.','برای ضربه، ستون قدرت را پایین بکش و رها کن.','توپ سفیدِ کوچکِ کنار میز چرخش (اسپین) می‌دهد.','هر نوبت ۳۰ ثانیه وقت داری.','توپ ۸ را فقط بعد از تمام کردن توپ‌های خودت بینداز.'].map(t=>el('p',t,'card')))}
 function themes(){const box=el('div','','grid');TH.forEach(([h,k],i)=>{const b=btn('تم '+(i+1),()=>{paint(i);store.set('fixed',i)});b.style.background=`linear-gradient(135deg,hsl(${h} 75% 30%),hsl(${k} 85% 50%))`;box.append(b)});
   sheet(el('b','رنگ لابی'),box,btn('هر بار رنگ تازه',()=>{store.set('fixed',null);close()}))}
-function play(room){const n=$('intro');n.replaceChildren(el('div','','ball'),el('h1','CACTUC VIP'),el('p',`خوش آمدی ${D.me.name} 🎱`));n.firstChild.append(el('b','8'));n.style.display='grid';
-  let gone;const go=()=>{if(!gone){gone=1;location.href='/index.html'+(room?'?room='+room:'')+location.hash}};n.onclick=go;close();setTimeout(go,2600)}
-function draw(){const m=$('m'),me=D.me,self={...me,reg:1,online:true},ball=el('div','','ball');ball.append(el('b','8'));
+function play(room){const n=$('intro'),vs=el('div','','vs'),a=el('div',D.me.photo?'':Array.from(D.me.name)[0],'av'),nm=el('bdi',D.me.name),p=el('p','خوش آمدی ');
+  if(D.me.photo)a.style.backgroundImage=`url("${encodeURI(D.me.photo)}")`;vs.append(a);nm.dir='auto';p.append(nm,' 🎱');
+  n.replaceChildren(ball,el('h1','CACTUC VIP'),vs,p);n.style.display='grid';vx=38;vy=14;tg?.HapticFeedback?.notificationOccurred('success');
+  let gone;const go=()=>{if(!gone){gone=1;location.href='/index.html'+(room?'?room='+room:'')+location.hash}};n.onclick=go;close();setTimeout(go,3400)}
+function draw(){const m=$('m'),me=D.me,self={...me,reg:1,online:true};
   const old=m.querySelector('.list')?.scrollTop||0,go=v=>{view=v;find='';draw()};
-  m.replaceChildren(btn('👑 @cactuc580',ownerCard));
-  if(view==='home')m.append(ball,el('h1','بیلیارد_سنوکر'),el('small','CACTUC VIP'));
+  const own=el('div','👑 ','owner');own.append(Object.assign(el('bdi','@cactuc580'),{dir:'ltr'}));own.onclick=ownerCard;m.replaceChildren(own);
+  const hint={home:'توپ ۸ را با انگشت بچرخان. برای شروع یک دکمه را بزن.',friends:'میز بساز و لینک بده، یا روی «دیدن» بزن و دعوت کن.',favs:'دوستان ⭐ تو اینجا می‌مانند.',top:'بیشترین برد بالاتر است.',me:'این کارت همان چیزی است که رفیقت می‌بیند.'}[view];
+  if(view==='home')m.append(ball,el('h1','بیلیارد_سنوکر'),el('small','CACTUC VIP'),el('small',hint));
   if(D.from)m.append(me.reg?btn(`🎱 ورود به میز ${D.from}`,()=>play(D.room),'main gold'):el('p',`دعوت ${D.from} محفوظ است. ثبت‌نام کن.`,'card'));
   if(!me.reg){m.append(card(self),btn('ثبت‌نام و ورود',()=>call('register'),'main gold'));return}
   if(view==='home'){const grid=el('div','','grid');
     for(const [icon,name,f] of [['🏆','برترین‌ها',()=>go('top')],['⭐','دوستان',()=>go('favs')],['👤','پروفایل',()=>go('me')],['🎨','رنگ‌ها',themes],['📖','راهنما',guide],['📤','دعوت',share]]){const b=btn(name,f);b.prepend(el('b',icon));grid.append(b)}
     m.append(btn('🤖 بازی با ربات',()=>play(),'main gold'),btn('👥 بازی با رفیقا',()=>go('friends'),'main'),grid);return}
-  m.append(btn('بازگشت',()=>go('home')));
+  m.append(btn('➜ بازگشت',()=>go('home')),el('small',hint));
   if(view==='friends'||view==='favs'){const box=el('div','','list'),input=el('input');
     input.placeholder='جستجو: نام، آیدی یا یوزرنیم';input.value=find;input.oninput=()=>{find=input.value;list(box)};
     m.append(btn('🎱 ساختن میز دونفره',()=>call('create'),'main gold'),input,box,btn('📤 دعوت رفیق جدید',share,'gold'));list(box);box.scrollTop=old}
   else if(view==='top'){const box=el('div','','list');
     [self,...D.players.filter(p=>p.reg)].sort((a,b)=>b.wins-a.wins||a.losses-b.losses).slice(0,20).forEach((p,i)=>box.append(card(p,el('small',p.wins+' برد'),i+1+'. ')));
     m.append(el('small','برد و باخت از شروع بازی دونفره حساب می‌شود.'),box)}
-  else m.append(card(self),btn('🆔 '+me.id,()=>copy(me.id)),
+  else m.append(card(self),
     el('p',`بازی ${me.games} · برد ${me.wins} · باخت ${me.losses} · دعوت ${me.invites}`,'card'),
     btn('لغو ثبت‌نام',()=>tg.showConfirm('ثبت‌نام لغو شود؟',y=>y&&call('unregister'))))}
 const asked=new URLSearchParams(location.search).get('room');
