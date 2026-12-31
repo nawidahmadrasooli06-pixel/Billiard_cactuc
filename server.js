@@ -39,7 +39,8 @@ async function api(b){
     const m=me();if(!m.reg)return{error:'اول در لابی ثبت‌نام کن.'};
     if(b.action==='create')return{room:rooms.create(id,m.name).code};
     if(b.do==='bot')return{botName};
-    return rooms.handle(b,id,m.name,(u,won)=>run('UPDATE users SET games=games+1,wins=wins+?,losses=losses+? WHERE id=?',won?1:0,won?0:1,u));
+    const r=rooms.handle(b,id,m.name,(u,won)=>run('UPDATE users SET games=games+1,wins=wins+?,losses=losses+? WHERE id=?',won?1:0,won?0:1,u));
+    if(r.ids){r.photos=r.ids.map(i=>i&&q('SELECT photo FROM users WHERE id=?',i)?.photo||'');delete r.ids}return r;
   }
   if(b.action==='invite'){
     if(!me().reg)return{error:'اول ثبت‌نام کن، بعد دعوت بفرست.'};
@@ -57,7 +58,7 @@ async function api(b){
     {id:r.id,name:r.name,username:r.username,photo:r.photo,reg:1,online:now-r.seen<60000,games:r.games,wins:r.wins,losses:r.losses}
     :{id:r.id,name:r.name,reg:0})};
 }
-const pages={'/':'lobby.html','/index.html':'index.html','/net.js':'net.js'};
+const pages={'/':'lobby.html','/index.html':'index.html','/net.js':'net.js','/hud.js':'hud.js'};
 http.createServer((req,res)=>{
   const p=req.url.split('?')[0];
   if(req.method==='POST'){let s='';req.on('data',d=>{s+=d;if(s.length>2e4)req.destroy()});
@@ -67,8 +68,8 @@ http.createServer((req,res)=>{
       res.writeHead(404);res.end()}catch(e){console.error(e.message);res.writeHead(400);res.end()}});return}
   const f=pages[p];if(!f){res.writeHead(404);return res.end()}
   fs.readFile(path.join(__dirname,'public',f),(e,d)=>{if(e){res.writeHead(404);return res.end('missing '+f)}
-    if(f==='index.html')d=String(d).replace('</body>','<script src="/net.js"></script></body>');
-    res.writeHead(200,{'content-type':(f==='net.js'?'text/javascript':'text/html')+'; charset=utf-8','cache-control':'no-cache'});res.end(d)});
+    if(f==='index.html')d=String(d).replace('</body>','<script src="/hud.js"></script><script src="/net.js"></script></body>');
+    res.writeHead(200,{'content-type':(f.endsWith('.js')?'text/javascript':'text/html')+'; charset=utf-8','cache-control':'no-cache'});res.end(d)});
 }).listen(process.env.PORT||3000,async()=>{
   if(!TOKEN||!URL_)return console.log('BOT_TOKEN missing');
   botName=(await tg('getMe',{})).result?.username||'';
