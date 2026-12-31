@@ -1,5 +1,6 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {DatabaseSync}=require('node:sqlite');
+const rooms=require('./rooms');
 const TOKEN=process.env.BOT_TOKEN||'',OWNER=String(process.env.OWNER_ID||''),URL_=process.env.RENDER_EXTERNAL_URL||'';
 const DIR=process.env.DATA_DIR||'/var/data';fs.mkdirSync(DIR,{recursive:true});
 const db=new DatabaseSync(path.join(DIR,'billiard.db'));
@@ -20,12 +21,12 @@ function auth(data){
   if(Date.now()/1000-p.get('auth_date')>86400)return null;
   return JSON.parse(p.get('user'));
 }
-const button=text=>({inline_keyboard:[[{text,web_app:{url:URL_}}]]});
+const button=(text,c)=>({inline_keyboard:[[{text,web_app:{url:URL_+(c?'/?room='+c:'')}}]]});
 async function update(x){
   const m=x.message;if(!m||!m.text||m.chat.type!=='private'||!m.text.startsWith('/start'))return;
-  upsert(m.from);const inv=(m.text.match(/i_(\d+)/)||[])[1];
-  if(inv&&inv!==String(m.from.id))run('UPDATE users SET pending=? WHERE id=?',inv,String(m.from.id));
-  await tg('sendMessage',{chat_id:m.chat.id,text:'🎱 به بیلیارد_سنوکر CACTUC خوش آمدی'+(inv?'\nدعوت رفیقت محفوظ شد.':''),reply_markup:button('🎱 ورود به بیلیارد')});
+  upsert(m.from);const inv=(m.text.match(/r_([A-Z]{4})/)||[])[1];
+  if(inv)run('UPDATE users SET pending=? WHERE id=?',inv,String(m.from.id));
+  await tg('sendMessage',{chat_id:m.chat.id,text:'🎱 به بیلیارد_سنوکر CACTUC خوش آمدی'+(inv?'\nدعوت رفیقت محفوظ شد.':''),reply_markup:button('🎱 ورود به بیلیارد',inv)});
 }
 async function api(b){
   const u=auth(b.initData);if(!u)return{error:'نشست کهنه شده یا از بیرون تلگرام باز شده. بازی را ببند و از دکمه‌ی داخل ربات دوباره باز کن.'};
@@ -34,23 +35,29 @@ async function api(b){
   if(b.action==='register')run('UPDATE users SET reg=1 WHERE id=?',id);
   if(b.action==='unregister')run('UPDATE users SET reg=0 WHERE id=?',id);
   if(b.action==='remove'&&owner)run('UPDATE users SET reg=0 WHERE id=?',String(b.target));
+  if(b.action==='room'||b.action==='create'){
+    const m=me();if(!m.reg)return{error:'اول در لابی ثبت‌نام کن.'};
+    if(b.action==='create')return{room:rooms.create(id,m.name).code};
+    if(b.do==='bot')return{botName};
+    return rooms.handle(b,id,m.name,(u,won)=>run('UPDATE users SET games=games+1,wins=wins+?,losses=losses+? WHERE id=?',won?1:0,won?0:1,u));
+  }
   if(b.action==='invite'){
     if(!me().reg)return{error:'اول ثبت‌نام کن، بعد دعوت بفرست.'};
     const t=String(b.target),k=id+':'+t;
     if(now-(last.get(k)||0)<60000)return{error:'همین حالا دعوت فرستادی. یک دقیقه بعد دوباره بزن.'};
     if(!q('SELECT 1 FROM users WHERE id=?',t))return{error:'این نفر پیدا نشد. لیست را تازه کن.'};
-    last.set(k,now);run('UPDATE users SET pending=? WHERE id=?',id,t);
-    const r=await tg('sendMessage',{chat_id:t,text:`🎱 ${me().name} تو را به بیلیارد_سنوکر دعوت کرد`,reply_markup:button('قبول و ورود')});
+    last.set(k,now);const c=rooms.create(id,me().name).code;run('UPDATE users SET pending=? WHERE id=?',c,t);
+    const r=await tg('sendMessage',{chat_id:t,text:`🎱 ${me().name} تو را به بیلیارد_سنوکر دعوت کرد`,reply_markup:button('قبول و ورود',c)});
     if(!r.ok)return{error:'ربات نتوانست به او پیام بدهد. از «دعوت رفیق جدید» لینک بفرست.'};
-    run('UPDATE users SET invites=invites+1 WHERE id=?',id);return{ok:true};
+    run('UPDATE users SET invites=invites+1 WHERE id=?',id);return{ok:true,room:c};
   }
-  const m=me(),from=m.pending&&q('SELECT name FROM users WHERE id=?',m.pending);
+  const m=me(),room=m.pending&&rooms.has(m.pending)?m.pending:'';
   const rows=m.reg?db.prepare('SELECT * FROM users WHERE id<>? ORDER BY seen DESC LIMIT 500').all(id):[];
-  return{me:m,owner,ownerId:OWNER,botName,from:from?from.name:'',players:rows.map(r=>r.reg?
+  return{me:m,owner,ownerId:OWNER,botName,room,from:room?rooms.host(room):'',players:rows.map(r=>r.reg?
     {id:r.id,name:r.name,username:r.username,photo:r.photo,reg:1,online:now-r.seen<60000,games:r.games,wins:r.wins,losses:r.losses}
     :{id:r.id,name:r.name,reg:0})};
 }
-const pages={'/':'lobby.html','/index.html':'index.html'};
+const pages={'/':'lobby.html','/index.html':'index.html','/net.js':'net.js'};
 http.createServer((req,res)=>{
   const p=req.url.split('?')[0];
   if(req.method==='POST'){let s='';req.on('data',d=>{s+=d;if(s.length>2e4)req.destroy()});
@@ -60,7 +67,8 @@ http.createServer((req,res)=>{
       res.writeHead(404);res.end()}catch(e){console.error(e.message);res.writeHead(400);res.end()}});return}
   const f=pages[p];if(!f){res.writeHead(404);return res.end()}
   fs.readFile(path.join(__dirname,'public',f),(e,d)=>{if(e){res.writeHead(404);return res.end('missing '+f)}
-    res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache'});res.end(d)});
+    if(f==='index.html')d=String(d).replace('</body>','<script src="/net.js"></script></body>');
+    res.writeHead(200,{'content-type':(f==='net.js'?'text/javascript':'text/html')+'; charset=utf-8','cache-control':'no-cache'});res.end(d)});
 }).listen(process.env.PORT||3000,async()=>{
   if(!TOKEN||!URL_)return console.log('BOT_TOKEN missing');
   botName=(await tg('getMe',{})).result?.username||'';
