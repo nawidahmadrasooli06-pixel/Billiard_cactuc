@@ -17,12 +17,12 @@ function apply(){
   tray=st.tray.map(n=>{const b=balls.find(x=>x.n===n);if(!old.includes(n)){b.at=now-900;b.d=0}return b});
   turn=S.seat>=0&&st.turn===me?0:1;groups=[st.groups[me],st.groups[1-me]];inHand=st.inHand;over=st.over;breaking=st.breaking;shot=null;plan=null;
   if(over)say(S.seat<0?S.names[st.winner]+' برد 🏆':st.winner===me?'تو بردی 🏆 برای بازی دوباره بزن':'باختی. برای انتقام بزن');
-  else say(S.seat<0?'نوبت '+S.names[st.turn]:turn?'نوبت '+NAME[1]:'نوبت تو');
+  else say(S.seat<0?'نوبت '+S.names[st.turn]:'نوبت \u2068'+PL[turn].name+'\u2069');
   seen=S.n;
 }
 function update(r){
   if(r.error){show(r.error);return}
-  S=r;mine=r.seat;NAME[0]=r.names[Math.max(0,r.seat)]||'تو';NAME[1]=r.names[r.seat===1?0:1]||'رفیق';
+  S=r;mine=r.seat;[0,1].forEach(i=>{const k=r.seat===1?1-i:i;PL[i]={name:r.names[k]||'رفیق',photo:r.photos?.[k]}});NAME[0]=r.names[Math.max(0,r.seat)]||'تو';NAME[1]=r.names[r.seat===1?0:1]||'رفیق';
   if(!r.state){const link=button('📤 فرستادن لینک به رفیق',async()=>share((await post({do:'bot'})).botName));
     if(r.seat===0)r.ready?show(r.names[1]+' روی صندلی نشست ✅',button('▶️ شروع بازی',()=>tick({do:'start'}))):show('کد میز: '+code+' — منتظر رفیقت…',link);
     else show('روی صندلی نشستی. منتظر شروع میزبان…');return}
